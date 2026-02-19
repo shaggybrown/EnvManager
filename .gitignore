@@ -1,3 +1,4 @@
 
 # local backup
 .git_broken_*/
+.DS_Store
