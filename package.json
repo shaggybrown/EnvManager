@@ -1,0 +1,11 @@
+{
+  "name": "envmanager",
+  "version": "1.0.0",
+  "description": "EnvManager web app for managing test environments and bookings",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "check": "node --check server.js && node --check public/app.js"
+  },
+  "license": "MIT"
+}

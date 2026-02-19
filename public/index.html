@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>EnvManager</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <h1>EnvManager</h1>
+      <div class="controls">
+        <label>
+          Snapshot Datetime
+          <input id="snapshotDate" type="datetime-local" />
+        </label>
+        <label>
+          Day Offset
+          <input id="dayOffset" type="range" min="-7" max="7" step="1" value="0" />
+          <span id="offsetLabel">0d</span>
+        </label>
+        <button id="refreshBtn" type="button">Refresh Snapshot</button>
+      </div>
+    </header>
+
+    <main class="shell">
+      <aside class="menu">
+        <button class="menu-btn active" data-screen="operations" type="button">Operations</button>
+        <h3>Settings</h3>
+        <button class="menu-btn" data-screen="settings-teams" type="button">Scrum Teams</button>
+        <button class="menu-btn" data-screen="settings-members" type="button">Team Members</button>
+        <button class="menu-btn" data-screen="settings-activities" type="button">Test Activities</button>
+        <button class="menu-btn" data-screen="settings-pi" type="button">PI Calendar</button>
+      </aside>
+
+      <section class="workspace">
+        <section id="screen-operations" class="screen active">
+          <div class="ops-layout">
+            <section class="map-panel">
+              <h2>Environment Topology</h2>
+              <div id="mapArea" class="map-area">
+                <svg id="linkLayer" class="link-layer"></svg>
+              </div>
+            </section>
+
+            <aside class="side-panel">
+              <section>
+                <h3>Environment Details</h3>
+                <div id="envDetailHint" class="detail-hint">Select an environment card, then use its padlock to unlock edits.</div>
+                <form id="envDetailForm" class="form-grid">
+                  <input name="name" id="detailName" placeholder="Name" required />
+                  <input name="location" id="detailLocation" placeholder="Location" required />
+                  <input name="platform" id="detailPlatform" placeholder="Platform" required />
+                  <input name="accountTier" id="detailTier" placeholder="Account Tier" required />
+                  <select name="teamId" id="detailTeamSelect" required></select>
+                  <button id="updateEnvBtn" type="submit">Update and Lock</button>
+                </form>
+              </section>
+
+              <section>
+                <h3>Add Environment</h3>
+                <form id="environmentForm" class="form-grid">
+                  <input name="name" placeholder="Name" required />
+                  <input name="location" placeholder="Location" required />
+                  <input name="platform" placeholder="Platform" required />
+                  <input name="accountTier" placeholder="Account Tier" required />
+                  <select name="teamId" id="teamSelect" required></select>
+                  <button type="submit">Create Environment</button>
+                </form>
+              </section>
+
+              <section>
+                <h3>Add Link</h3>
+                <form id="linkForm" class="form-grid">
+                  <select name="fromEnvironmentId" id="fromEnvSelect" required></select>
+                  <select name="toEnvironmentId" id="toEnvSelect" required></select>
+                  <input name="label" placeholder="Label (API/DB/Queue...)" required />
+                  <button type="submit">Create Link</button>
+                </form>
+              </section>
+
+              <section>
+                <h3>Create Booking</h3>
+                <form id="bookingForm" class="form-grid">
+                  <select name="environmentId" id="bookingEnvSelect" required></select>
+                  <select name="teamId" id="bookingTeamSelect" required></select>
+                  <input name="testType" placeholder="Test Type" required />
+                  <input name="title" placeholder="Activity Title" required />
+                  <label>
+                    Start
+                    <input name="start" type="datetime-local" required />
+                  </label>
+                  <label>
+                    End
+                    <input name="end" type="datetime-local" required />
+                  </label>
+                  <button type="submit">Create Booking</button>
+                </form>
+              </section>
+
+              <section>
+                <h3>Bookings Near Snapshot</h3>
+                <ul id="bookingList" class="booking-list"></ul>
+              </section>
+            </aside>
+          </div>
+        </section>
+
+        <section id="screen-settings-teams" class="screen">
+          <h2>Scrum Teams</h2>
+          <form id="teamForm" class="form-grid settings-form">
+            <input name="name" id="teamNameInput" placeholder="New team name" required />
+            <button type="submit">Add Team</button>
+          </form>
+          <ul id="teamList" class="entity-list"></ul>
+        </section>
+
+        <section id="screen-settings-members" class="screen">
+          <h2>Team Members</h2>
+          <form id="memberForm" class="form-grid settings-form">
+            <input name="name" id="memberNameInput" placeholder="Member name" required />
+            <input name="email" id="memberEmailInput" placeholder="Email" />
+            <input name="role" id="memberRoleInput" placeholder="Role" required />
+            <select name="teamId" id="memberTeamSelect" required></select>
+            <button type="submit">Add Member</button>
+          </form>
+          <ul id="memberList" class="entity-list"></ul>
+        </section>
+
+        <section id="screen-settings-activities" class="screen">
+          <h2>Test Activities</h2>
+          <form id="activityForm" class="form-grid settings-form">
+            <input name="name" id="activityNameInput" placeholder="Activity name" required />
+            <input name="description" id="activityDescInput" placeholder="Description" />
+            <button type="submit">Add Activity</button>
+          </form>
+          <ul id="activityList" class="entity-list"></ul>
+        </section>
+
+        <section id="screen-settings-pi" class="screen">
+          <h2>PI Calendar</h2>
+          <form id="piForm" class="form-grid settings-form">
+            <input name="name" id="piNameInput" placeholder="PI name (optional)" />
+            <label>
+              PI Start Date (Sprint 0 Day 1)
+              <input name="startDate" id="piStartDateInput" type="date" required />
+            </label>
+            <button type="submit">Create PI Plan</button>
+          </form>
+          <div id="piList" class="pi-list"></div>
+        </section>
+      </section>
+    </main>
+
+    <div id="toast" class="toast" aria-live="polite"></div>
+
+    <script>
+      window.__BASE_PATH__ = "__BASE_PATH__";
+    </script>
+    <script src="app.js"></script>
+  </body>
+</html>

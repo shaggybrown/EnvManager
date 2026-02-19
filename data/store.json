@@ -1,0 +1,211 @@
+{
+  "teams": [
+    {
+      "id": "team-qa",
+      "name": "QA Core"
+    },
+    {
+      "id": "team-perf",
+      "name": "Performance"
+    },
+    {
+      "id": "team-int",
+      "name": "Integration"
+    }
+  ],
+  "teamMembers": [
+    {
+      "id": "member-1",
+      "name": "Avery Jordan",
+      "role": "QA Engineer",
+      "email": "avery.jordan@example.com",
+      "teamId": "team-qa"
+    },
+    {
+      "id": "member-2",
+      "name": "Taylor Kim",
+      "role": "SDET",
+      "email": "taylor.kim@example.com",
+      "teamId": "team-int"
+    },
+    {
+      "id": "member-3",
+      "name": "Morgan Lee",
+      "role": "Performance Engineer",
+      "email": "morgan.lee@example.com",
+      "teamId": "team-perf"
+    }
+  ],
+  "testActivities": [
+    {
+      "id": "activity-1",
+      "name": "Smoke",
+      "description": "Critical path verification"
+    },
+    {
+      "id": "activity-2",
+      "name": "Regression",
+      "description": "End-to-end full regression pack"
+    },
+    {
+      "id": "activity-3",
+      "name": "Load",
+      "description": "High-volume performance validation"
+    }
+  ],
+  "piCalendars": [
+    {
+      "id": "pi-1",
+      "name": "PI 2026-01",
+      "startDate": "2026-02-02",
+      "phases": [
+        {
+          "id": "phase-mlsr5lfd-38w7e8",
+          "name": "Sprint 0",
+          "startDate": "2026-02-02",
+          "endDate": "2026-02-13"
+        },
+        {
+          "id": "phase-mlsr5lfd-z37h2o",
+          "name": "Sprint 1",
+          "startDate": "2026-02-16",
+          "endDate": "2026-03-01"
+        },
+        {
+          "id": "phase-mlsr5lfd-ajh7tm",
+          "name": "Sprint 2",
+          "startDate": "2026-03-02",
+          "endDate": "2026-03-15"
+        },
+        {
+          "id": "phase-mlsr5lfd-ibs49b",
+          "name": "Sprint 3",
+          "startDate": "2026-03-16",
+          "endDate": "2026-03-29"
+        },
+        {
+          "id": "phase-mlsr5lfd-c94kj6",
+          "name": "Sprint 4",
+          "startDate": "2026-03-30",
+          "endDate": "2026-04-12"
+        },
+        {
+          "id": "phase-mlsr5lfe-j1l102",
+          "name": "Hardening Sprint",
+          "startDate": "2026-04-13",
+          "endDate": "2026-04-26"
+        }
+      ],
+      "gapStartDate": "2026-04-27",
+      "gapEndDate": "2026-05-03"
+    }
+  ],
+  "environments": [
+    {
+      "id": "env-aws-dev",
+      "name": "U1-Central",
+      "location": "us-east-1",
+      "platform": "Cloud",
+      "accountTier": "Shared",
+      "teamId": "team-qa",
+      "x": 80,
+      "y": 70
+    },
+    {
+      "id": "env-aks-stage",
+      "name": "AKS Stage",
+      "location": "eastus",
+      "platform": "Cloud",
+      "accountTier": "Dedicated",
+      "teamId": "team-int",
+      "x": 380,
+      "y": 220
+    },
+    {
+      "id": "env-dc-lab",
+      "name": "DC Lab",
+      "location": "On-Prem DC-A",
+      "platform": "On-Prem",
+      "accountTier": "Lab",
+      "teamId": "team-perf",
+      "x": 692.953,
+      "y": 58.1211
+    }
+  ],
+  "links": [
+    {
+      "id": "link-1",
+      "fromEnvironmentId": "env-aws-dev",
+      "toEnvironmentId": "env-aks-stage",
+      "label": "API"
+    },
+    {
+      "id": "link-2",
+      "fromEnvironmentId": "env-aks-stage",
+      "toEnvironmentId": "env-dc-lab",
+      "label": "DB"
+    }
+  ],
+  "bookings": [
+    {
+      "id": "book-1",
+      "environmentId": "env-aws-dev",
+      "teamId": "team-qa",
+      "testType": "Regression",
+      "title": "Sprint 23 regression",
+      "start": "2026-02-18T14:00:00.000Z",
+      "end": "2026-02-18T18:00:00.000Z",
+      "status": "planned"
+    },
+    {
+      "id": "book-2",
+      "environmentId": "env-dc-lab",
+      "teamId": "team-perf",
+      "testType": "Load",
+      "title": "Checkout stress run",
+      "start": "2026-02-19T16:00:00.000Z",
+      "end": "2026-02-19T20:00:00.000Z",
+      "status": "planned"
+    }
+  ],
+  "statusEvents": [
+    {
+      "id": "se-1",
+      "environmentId": "env-aws-dev",
+      "at": "2026-02-18T09:00:00.000Z",
+      "status": "ready"
+    },
+    {
+      "id": "se-2",
+      "environmentId": "env-aks-stage",
+      "at": "2026-02-18T09:00:00.000Z",
+      "status": "ready"
+    },
+    {
+      "id": "se-3",
+      "environmentId": "env-dc-lab",
+      "at": "2026-02-18T09:00:00.000Z",
+      "status": "maintenance"
+    }
+  ],
+  "usageEvents": [
+    {
+      "id": "ue-1",
+      "environmentId": "env-aws-dev",
+      "at": "2026-02-18T10:00:00.000Z",
+      "usage": 44
+    },
+    {
+      "id": "ue-2",
+      "environmentId": "env-aks-stage",
+      "at": "2026-02-18T10:00:00.000Z",
+      "usage": 28
+    },
+    {
+      "id": "ue-3",
+      "environmentId": "env-dc-lab",
+      "at": "2026-02-18T10:00:00.000Z",
+      "usage": 12
+    }
+  ]
+}
