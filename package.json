@@ -5,7 +5,19 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "check": "node --check server.js && node --check public/app.js"
+    "check": "node --check server.js && node --check public/app.js",
+    "test:unit": "node --test tests/unit/**/*.test.js",
+    "test:api": "node --test tests/api/**/*.test.js",
+    "test:ui": "playwright test",
+    "report:playwright": "playwright show-report",
+    "test": "npm run test:unit && npm run test:api && npm run test:ui",
+    "report:allure": "allure generate allure-results --clean -o allure-report",
+    "report:allure:open": "allure open allure-report"
   },
-  "license": "MIT"
+  "license": "MIT",
+  "devDependencies": {
+    "@playwright/test": "^1.58.2",
+    "allure-commandline": "^2.36.0",
+    "allure-playwright": "^3.4.5"
+  }
 }

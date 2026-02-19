@@ -11,15 +11,41 @@
       <h1>EnvManager</h1>
       <div class="controls">
         <label>
+          Application Filter
+          <select id="filterApplication" title="Show only environments assigned to this application.">
+            <option value="">All applications</option>
+          </select>
+        </label>
+        <label>
+          Test Type Filter
+          <select id="filterTestActivity" title="Show only environments assigned to this test activity.">
+            <option value="">All test types</option>
+          </select>
+        </label>
+        <label>
+          Hosting Filter
+          <select id="filterHosting" title="Filter environments by hosting type.">
+            <option value="">All hosting</option>
+            <option value="cloud">Cloud</option>
+            <option value="on-prem">On-Prem</option>
+          </select>
+        </label>
+        <label>
+          Sprint
+          <select id="snapshotSprint" title="Select a PI sprint to jump the snapshot date to that sprint start.">
+            <option value="">Custom Date/Time</option>
+          </select>
+        </label>
+        <label>
           Snapshot Datetime
-          <input id="snapshotDate" type="datetime-local" />
+          <input id="snapshotDate" type="datetime-local" title="Choose the base date and time for computed status, usage, and bookings." />
         </label>
         <label>
           Day Offset
-          <input id="dayOffset" type="range" min="-7" max="7" step="1" value="0" />
+          <input id="dayOffset" type="range" min="-7" max="7" step="1" value="0" title="Shift snapshot date by up to 7 days before or after the selected datetime." />
           <span id="offsetLabel">0d</span>
         </label>
-        <button id="refreshBtn" type="button">Refresh Snapshot</button>
+        <button id="refreshBtn" type="button" title="Recompute the snapshot using current date/time and offset controls.">Refresh Snapshot</button>
       </div>
     </header>
 
@@ -30,7 +56,10 @@
         <button class="menu-btn" data-screen="settings-teams" type="button">Scrum Teams</button>
         <button class="menu-btn" data-screen="settings-members" type="button">Team Members</button>
         <button class="menu-btn" data-screen="settings-activities" type="button">Test Activities</button>
+        <button class="menu-btn" data-screen="settings-applications" type="button">Applications</button>
         <button class="menu-btn" data-screen="settings-pi" type="button">PI Calendar</button>
+        <h3>Support</h3>
+        <button class="menu-btn" data-screen="help" type="button">Help</button>
       </aside>
 
       <section class="workspace">
@@ -48,12 +77,18 @@
                 <h3>Environment Details</h3>
                 <div id="envDetailHint" class="detail-hint">Select an environment card, then use its padlock to unlock edits.</div>
                 <form id="envDetailForm" class="form-grid">
-                  <input name="name" id="detailName" placeholder="Name" required />
-                  <input name="location" id="detailLocation" placeholder="Location" required />
-                  <input name="platform" id="detailPlatform" placeholder="Platform" required />
-                  <input name="accountTier" id="detailTier" placeholder="Account Tier" required />
-                  <select name="teamId" id="detailTeamSelect" required></select>
-                  <button id="updateEnvBtn" type="submit">Update and Lock</button>
+                  <input name="name" id="detailName" placeholder="Name" required title="Environment display name shown on the environment card." />
+                  <input name="location" id="detailLocation" placeholder="Location" required title="Physical region, cloud region, or data center location." />
+                  <input name="platform" id="detailPlatform" placeholder="Platform" required title="Runtime or host platform, for example AKS, EKS, or VMware." />
+                  <select name="hosting" id="detailHosting" required title="Hosting type for this environment.">
+                    <option value="cloud">Cloud</option>
+                    <option value="on-prem">On-Prem</option>
+                  </select>
+                  <input name="accountTier" id="detailTier" placeholder="Account Tier" required title="Account classification or service tier for this environment." />
+                  <select name="teamId" id="detailTeamSelect" required title="Owning scrum team responsible for this environment."></select>
+                  <select name="applicationIds" id="detailApplicationSelect" multiple size="4" title="Applications deployed in this environment."></select>
+                  <select name="testActivityIds" id="detailTestActivitySelect" multiple size="4" title="Test types assigned to this environment."></select>
+                  <button id="updateEnvBtn" type="submit" title="Save edits and automatically relock this environment.">Update and Lock</button>
                 </form>
               </section>
 
@@ -63,8 +98,14 @@
                   <input name="name" placeholder="Name" required />
                   <input name="location" placeholder="Location" required />
                   <input name="platform" placeholder="Platform" required />
+                  <select name="hosting" id="envHostingSelect" required>
+                    <option value="cloud">Cloud</option>
+                    <option value="on-prem">On-Prem</option>
+                  </select>
                   <input name="accountTier" placeholder="Account Tier" required />
                   <select name="teamId" id="teamSelect" required></select>
+                  <select name="applicationIds" id="envApplicationSelect" multiple size="4" title="Optional applications assigned during environment creation."></select>
+                  <select name="testActivityIds" id="envTestActivitySelect" multiple size="4" title="Optional test types assigned during environment creation."></select>
                   <button type="submit">Create Environment</button>
                 </form>
               </section>
@@ -77,6 +118,7 @@
                   <input name="label" placeholder="Label (API/DB/Queue...)" required />
                   <button type="submit">Create Link</button>
                 </form>
+                <ul id="linkList" class="entity-list"></ul>
               </section>
 
               <section>
@@ -137,6 +179,15 @@
           <ul id="activityList" class="entity-list"></ul>
         </section>
 
+        <section id="screen-settings-applications" class="screen">
+          <h2>Applications</h2>
+          <form id="applicationForm" class="form-grid settings-form">
+            <input name="name" id="applicationNameInput" placeholder="Application name" required />
+            <button type="submit">Add Application</button>
+          </form>
+          <ul id="applicationList" class="entity-list"></ul>
+        </section>
+
         <section id="screen-settings-pi" class="screen">
           <h2>PI Calendar</h2>
           <form id="piForm" class="form-grid settings-form">
@@ -148,6 +199,34 @@
             <button type="submit">Create PI Plan</button>
           </form>
           <div id="piList" class="pi-list"></div>
+        </section>
+
+        <section id="screen-help" class="screen">
+          <h2>Help</h2>
+          <div class="help-card">
+            <h3>Snapshot Intent</h3>
+            <p>
+              Snapshot shows the computed system state at a specific point in time.
+              It combines status events, usage events, and active bookings to answer:
+              "What was the environment landscape at this moment?"
+            </p>
+          </div>
+          <div class="help-card">
+            <h3>Environment Cards</h3>
+            <p>
+              The topology objects are called <strong>environment cards</strong>.
+              Drag cards to arrange the mesh. Use each card's padlock to unlock detail editing, then save to relock.
+            </p>
+          </div>
+          <div class="help-card">
+            <h3>Tips</h3>
+            <ul class="help-list">
+              <li>Hover over controls to see inline tips.</li>
+              <li>Use Sprint selector to jump snapshot date to a PI sprint start.</li>
+              <li>Use Day Offset to quickly inspect nearby days without changing base datetime.</li>
+              <li>Settings screens manage reusable data for operations flows.</li>
+            </ul>
+          </div>
         </section>
       </section>
     </main>

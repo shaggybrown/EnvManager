@@ -11,6 +11,14 @@
     {
       "id": "team-int",
       "name": "Integration"
+    },
+    {
+      "id": "team-mltn481b-64wr4z",
+      "name": "Mavericks"
+    },
+    {
+      "id": "team-mltn4n9r-oxx2c3",
+      "name": "Avengers"
     }
   ],
   "teamMembers": [
@@ -44,60 +52,182 @@
     },
     {
       "id": "activity-2",
-      "name": "Regression",
+      "name": "Manual Regression",
       "description": "End-to-end full regression pack"
     },
     {
       "id": "activity-3",
       "name": "Load",
       "description": "High-volume performance validation"
+    },
+    {
+      "id": "activity-mltn3goh-j7ek9f",
+      "name": "Automated Regression",
+      "description": "Automated Regression Test"
+    },
+    {
+      "id": "activity-mltn3v5q-izljj7",
+      "name": "SIT",
+      "description": "System Integration Test"
+    }
+  ],
+  "applications": [
+    {
+      "id": "app-mltpu9vh-bh4kud",
+      "name": "Central"
+    },
+    {
+      "id": "app-mltpui47-l9pmds",
+      "name": "FedLine Cash"
+    },
+    {
+      "id": "app-mltpunfv-6gp1pz",
+      "name": "Analytics"
+    },
+    {
+      "id": "app-mltpuuqu-1mokx0",
+      "name": "Messaging"
+    },
+    {
+      "id": "app-mltpuy51-7yx4mg",
+      "name": "Policy"
     }
   ],
   "piCalendars": [
     {
-      "id": "pi-1",
+      "id": "pi-mltn0onm-vbpngw",
       "name": "PI 2026-01",
       "startDate": "2026-02-02",
       "phases": [
         {
-          "id": "phase-mlsr5lfd-38w7e8",
+          "id": "phase-mltn0onm-uzwz9g",
           "name": "Sprint 0",
           "startDate": "2026-02-02",
           "endDate": "2026-02-13"
         },
         {
-          "id": "phase-mlsr5lfd-z37h2o",
+          "id": "phase-mltn0onm-nefe3r",
           "name": "Sprint 1",
           "startDate": "2026-02-16",
-          "endDate": "2026-03-01"
+          "endDate": "2026-02-27"
         },
         {
-          "id": "phase-mlsr5lfd-ajh7tm",
+          "id": "phase-mltn0onm-a3dw0p",
           "name": "Sprint 2",
           "startDate": "2026-03-02",
-          "endDate": "2026-03-15"
+          "endDate": "2026-03-13"
         },
         {
-          "id": "phase-mlsr5lfd-ibs49b",
+          "id": "phase-mltn0onm-oot297",
           "name": "Sprint 3",
           "startDate": "2026-03-16",
-          "endDate": "2026-03-29"
+          "endDate": "2026-03-27"
         },
         {
-          "id": "phase-mlsr5lfd-c94kj6",
+          "id": "phase-mltn0onm-dagy4x",
           "name": "Sprint 4",
           "startDate": "2026-03-30",
-          "endDate": "2026-04-12"
+          "endDate": "2026-04-10"
         },
         {
-          "id": "phase-mlsr5lfe-j1l102",
+          "id": "phase-mltn0onm-ssxacm",
           "name": "Hardening Sprint",
           "startDate": "2026-04-13",
-          "endDate": "2026-04-26"
+          "endDate": "2026-04-24"
         }
       ],
       "gapStartDate": "2026-04-27",
-      "gapEndDate": "2026-05-03"
+      "gapEndDate": "2026-05-01"
+    },
+    {
+      "id": "pi-mltn1dxb-g1myw3",
+      "name": "PI 2026-02",
+      "startDate": "2026-05-04",
+      "phases": [
+        {
+          "id": "phase-mltn1dxb-edat8r",
+          "name": "Sprint 0",
+          "startDate": "2026-05-04",
+          "endDate": "2026-05-15"
+        },
+        {
+          "id": "phase-mltn1dxb-3p4aie",
+          "name": "Sprint 1",
+          "startDate": "2026-05-18",
+          "endDate": "2026-05-29"
+        },
+        {
+          "id": "phase-mltn1dxb-bb93q6",
+          "name": "Sprint 2",
+          "startDate": "2026-06-01",
+          "endDate": "2026-06-12"
+        },
+        {
+          "id": "phase-mltn1dxb-9js34c",
+          "name": "Sprint 3",
+          "startDate": "2026-06-15",
+          "endDate": "2026-06-26"
+        },
+        {
+          "id": "phase-mltn1dxb-5szqxq",
+          "name": "Sprint 4",
+          "startDate": "2026-06-29",
+          "endDate": "2026-07-10"
+        },
+        {
+          "id": "phase-mltn1dxb-xiblf3",
+          "name": "Hardening Sprint",
+          "startDate": "2026-07-13",
+          "endDate": "2026-07-24"
+        }
+      ],
+      "gapStartDate": "2026-07-27",
+      "gapEndDate": "2026-07-31"
+    },
+    {
+      "id": "pi-mltonmx9-ou71fk",
+      "name": "PI 2026-03",
+      "startDate": "2026-08-03",
+      "phases": [
+        {
+          "id": "phase-mltonmx9-96mfci",
+          "name": "Sprint 0",
+          "startDate": "2026-08-03",
+          "endDate": "2026-08-14"
+        },
+        {
+          "id": "phase-mltonmx9-49mpjo",
+          "name": "Sprint 1",
+          "startDate": "2026-08-17",
+          "endDate": "2026-08-28"
+        },
+        {
+          "id": "phase-mltonmx9-hly5or",
+          "name": "Sprint 2",
+          "startDate": "2026-08-31",
+          "endDate": "2026-09-11"
+        },
+        {
+          "id": "phase-mltonmx9-r3xrvu",
+          "name": "Sprint 3",
+          "startDate": "2026-09-14",
+          "endDate": "2026-09-25"
+        },
+        {
+          "id": "phase-mltonmx9-facy8n",
+          "name": "Sprint 4",
+          "startDate": "2026-09-28",
+          "endDate": "2026-10-09"
+        },
+        {
+          "id": "phase-mltonmx9-2od4lw",
+          "name": "Hardening Sprint",
+          "startDate": "2026-10-12",
+          "endDate": "2026-10-23"
+        }
+      ],
+      "gapStartDate": "2026-10-26",
+      "gapEndDate": "2026-10-30"
     }
   ],
   "environments": [
@@ -106,8 +236,16 @@
       "name": "U1-Central",
       "location": "us-east-1",
       "platform": "Cloud",
+      "hosting": "cloud",
       "accountTier": "Shared",
       "teamId": "team-qa",
+      "applicationIds": [
+        "app-mltpu9vh-bh4kud"
+      ],
+      "testActivityIds": [
+        "activity-1",
+        "activity-mltn3v5q-izljj7"
+      ],
       "x": 80,
       "y": 70
     },
@@ -116,8 +254,11 @@
       "name": "AKS Stage",
       "location": "eastus",
       "platform": "Cloud",
+      "hosting": "cloud",
       "accountTier": "Dedicated",
       "teamId": "team-int",
+      "applicationIds": [],
+      "testActivityIds": [],
       "x": 380,
       "y": 220
     },
@@ -126,10 +267,17 @@
       "name": "DC Lab",
       "location": "On-Prem DC-A",
       "platform": "On-Prem",
+      "hosting": "on-prem",
       "accountTier": "Lab",
       "teamId": "team-perf",
-      "x": 692.953,
-      "y": 58.1211
+      "applicationIds": [
+        "app-mltpu9vh-bh4kud"
+      ],
+      "testActivityIds": [
+        "activity-3"
+      ],
+      "x": 437.129,
+      "y": 18.3047
     }
   ],
   "links": [

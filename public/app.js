@@ -6,12 +6,19 @@ const state = {
   teams: [],
   teamMembers: [],
   testActivities: [],
+  applications: [],
   piCalendars: [],
   environments: [],
   links: [],
   bookingsNear: [],
+  filters: {
+    applicationId: '',
+    testActivityId: '',
+    hosting: ''
+  },
   selectedEnvironmentId: null,
-  unlockedEnvironmentId: null
+  unlockedEnvironmentId: null,
+  sprintIndex: new Map()
 };
 
 const els = {
@@ -21,17 +28,27 @@ const els = {
     'settings-teams': document.getElementById('screen-settings-teams'),
     'settings-members': document.getElementById('screen-settings-members'),
     'settings-activities': document.getElementById('screen-settings-activities'),
-    'settings-pi': document.getElementById('screen-settings-pi')
+    'settings-applications': document.getElementById('screen-settings-applications'),
+    'settings-pi': document.getElementById('screen-settings-pi'),
+    help: document.getElementById('screen-help')
   },
+  filterApplication: document.getElementById('filterApplication'),
+  filterTestActivity: document.getElementById('filterTestActivity'),
+  filterHosting: document.getElementById('filterHosting'),
   mapArea: document.getElementById('mapArea'),
   linkLayer: document.getElementById('linkLayer'),
+  snapshotSprint: document.getElementById('snapshotSprint'),
   snapshotDate: document.getElementById('snapshotDate'),
   dayOffset: document.getElementById('dayOffset'),
   offsetLabel: document.getElementById('offsetLabel'),
   refreshBtn: document.getElementById('refreshBtn'),
   teamSelect: document.getElementById('teamSelect'),
+  envHostingSelect: document.getElementById('envHostingSelect'),
+  envApplicationSelect: document.getElementById('envApplicationSelect'),
+  envTestActivitySelect: document.getElementById('envTestActivitySelect'),
   fromEnvSelect: document.getElementById('fromEnvSelect'),
   toEnvSelect: document.getElementById('toEnvSelect'),
+  linkList: document.getElementById('linkList'),
   bookingEnvSelect: document.getElementById('bookingEnvSelect'),
   bookingTeamSelect: document.getElementById('bookingTeamSelect'),
   environmentForm: document.getElementById('environmentForm'),
@@ -44,8 +61,11 @@ const els = {
   detailName: document.getElementById('detailName'),
   detailLocation: document.getElementById('detailLocation'),
   detailPlatform: document.getElementById('detailPlatform'),
+  detailHosting: document.getElementById('detailHosting'),
   detailTier: document.getElementById('detailTier'),
   detailTeamSelect: document.getElementById('detailTeamSelect'),
+  detailApplicationSelect: document.getElementById('detailApplicationSelect'),
+  detailTestActivitySelect: document.getElementById('detailTestActivitySelect'),
   teamForm: document.getElementById('teamForm'),
   teamNameInput: document.getElementById('teamNameInput'),
   teamList: document.getElementById('teamList'),
@@ -59,6 +79,9 @@ const els = {
   activityNameInput: document.getElementById('activityNameInput'),
   activityDescInput: document.getElementById('activityDescInput'),
   activityList: document.getElementById('activityList'),
+  applicationForm: document.getElementById('applicationForm'),
+  applicationNameInput: document.getElementById('applicationNameInput'),
+  applicationList: document.getElementById('applicationList'),
   piForm: document.getElementById('piForm'),
   piNameInput: document.getElementById('piNameInput'),
   piStartDateInput: document.getElementById('piStartDateInput'),
@@ -86,9 +109,48 @@ function init() {
     loadSnapshot();
   });
 
+  els.snapshotSprint.addEventListener('change', () => {
+    const selected = els.snapshotSprint.value;
+    if (!selected) {
+      return;
+    }
+    const startDate = state.sprintIndex.get(selected);
+    if (!startDate) {
+      return;
+    }
+    const currentTime = els.snapshotDate.value ? els.snapshotDate.value.slice(11, 16) : '09:00';
+    els.snapshotDate.value = `${startDate}T${currentTime}`;
+    els.dayOffset.value = '0';
+    els.offsetLabel.textContent = '0d';
+    state.offsetDays = 0;
+    state.at = buildSnapshotDate();
+    loadSnapshot();
+  });
+
   els.dayOffset.addEventListener('input', () => {
     state.offsetDays = Number(els.dayOffset.value || 0);
     els.offsetLabel.textContent = `${state.offsetDays}d`;
+  });
+
+  els.snapshotDate.addEventListener('input', () => {
+    if (els.snapshotSprint.value) {
+      els.snapshotSprint.value = '';
+    }
+  });
+
+  els.filterApplication.addEventListener('change', () => {
+    state.filters.applicationId = els.filterApplication.value;
+    renderMap();
+  });
+
+  els.filterTestActivity.addEventListener('change', () => {
+    state.filters.testActivityId = els.filterTestActivity.value;
+    renderMap();
+  });
+
+  els.filterHosting.addEventListener('change', () => {
+    state.filters.hosting = els.filterHosting.value;
+    renderMap();
   });
 
   els.environmentForm.addEventListener('submit', onCreateEnvironment);
@@ -99,6 +161,7 @@ function init() {
   els.teamForm.addEventListener('submit', onCreateTeam);
   els.memberForm.addEventListener('submit', onCreateTeamMember);
   els.activityForm.addEventListener('submit', onCreateTestActivity);
+  els.applicationForm.addEventListener('submit', onCreateApplication);
   els.piForm.addEventListener('submit', onCreatePiCalendar);
 
   loadSnapshot();
@@ -148,6 +211,7 @@ async function loadSnapshot() {
     state.teams = data.teams || [];
     state.teamMembers = data.teamMembers || [];
     state.testActivities = data.testActivities || [];
+    state.applications = data.applications || [];
     state.piCalendars = data.piCalendars || [];
     state.environments = data.environments || [];
     state.links = data.links || [];
@@ -159,12 +223,14 @@ async function loadSnapshot() {
     }
 
     hydrateSelects();
+    hydrateSprintSelect();
     renderMap();
     renderDetailPanel();
     renderBookings();
     renderTeams();
     renderTeamMembers();
     renderTestActivities();
+    renderApplications();
     renderPiCalendars();
   } catch (error) {
     showToast(error.message, true);
@@ -185,14 +251,62 @@ function hydrateSelect(selectEl, items, valueKey = 'id', labelBuilder = (item) =
   }
 }
 
+function hydrateFilterSelect(selectEl, items, emptyLabel, valueKey = 'id', labelBuilder = (item) => item.name) {
+  const prev = selectEl.value;
+  selectEl.innerHTML = '';
+  const empty = document.createElement('option');
+  empty.value = '';
+  empty.textContent = emptyLabel;
+  selectEl.appendChild(empty);
+  for (const item of items) {
+    const option = document.createElement('option');
+    option.value = item[valueKey];
+    option.textContent = labelBuilder(item);
+    selectEl.appendChild(option);
+  }
+  selectEl.value = prev || '';
+}
+
 function hydrateSelects() {
   hydrateSelect(els.teamSelect, state.teams);
   hydrateSelect(els.bookingTeamSelect, state.teams);
   hydrateSelect(els.detailTeamSelect, state.teams);
   hydrateSelect(els.memberTeamSelect, state.teams);
+  hydrateSelect(els.envApplicationSelect, state.applications, 'id', (app) => app.name);
+  hydrateSelect(els.detailApplicationSelect, state.applications, 'id', (app) => app.name);
+  hydrateSelect(els.envTestActivitySelect, state.testActivities, 'id', (activity) => activity.name);
+  hydrateSelect(els.detailTestActivitySelect, state.testActivities, 'id', (activity) => activity.name);
+  hydrateFilterSelect(els.filterApplication, state.applications, 'All applications', 'id', (app) => app.name);
+  hydrateFilterSelect(els.filterTestActivity, state.testActivities, 'All test types', 'id', (activity) => activity.name);
   hydrateSelect(els.fromEnvSelect, state.environments, 'id', (env) => env.name);
   hydrateSelect(els.toEnvSelect, state.environments, 'id', (env) => env.name);
   hydrateSelect(els.bookingEnvSelect, state.environments, 'id', (env) => env.name);
+
+  els.filterApplication.value = state.filters.applicationId;
+  els.filterTestActivity.value = state.filters.testActivityId;
+  els.filterHosting.value = state.filters.hosting;
+}
+
+function hydrateSprintSelect() {
+  const prev = els.snapshotSprint.value;
+  state.sprintIndex = new Map();
+  els.snapshotSprint.innerHTML = '<option value=\"\">Custom Date/Time</option>';
+
+  for (const pi of state.piCalendars) {
+    const piName = pi.name || `PI ${pi.startDate || ''}`.trim();
+    for (const phase of pi.phases || []) {
+      const key = `${pi.id}::${phase.id}`;
+      const option = document.createElement('option');
+      option.value = key;
+      option.textContent = `${piName} - ${phase.name}`;
+      els.snapshotSprint.appendChild(option);
+      state.sprintIndex.set(key, phase.startDate);
+    }
+  }
+
+  if (prev && state.sprintIndex.has(prev)) {
+    els.snapshotSprint.value = prev;
+  }
 }
 
 function badgeClass(status) {
@@ -205,12 +319,35 @@ function badgeClass(status) {
   return 'ok';
 }
 
+function getFilteredEnvironments() {
+  // Filters are intentionally conjunctive so users can narrow down precisely.
+  return state.environments.filter((env) => {
+    if (state.filters.hosting && env.hosting !== state.filters.hosting) {
+      return false;
+    }
+    if (state.filters.applicationId && !(env.applicationIds || []).includes(state.filters.applicationId)) {
+      return false;
+    }
+    if (state.filters.testActivityId && !(env.testActivityIds || []).includes(state.filters.testActivityId)) {
+      return false;
+    }
+    return true;
+  });
+}
+
 function renderMap() {
   for (const card of els.mapArea.querySelectorAll('.env-card')) {
     card.remove();
   }
 
-  for (const env of state.environments) {
+  const filteredEnvironments = getFilteredEnvironments();
+  const visibleIds = new Set(filteredEnvironments.map((env) => env.id));
+  if (state.selectedEnvironmentId && !visibleIds.has(state.selectedEnvironmentId)) {
+    state.selectedEnvironmentId = null;
+    state.unlockedEnvironmentId = null;
+  }
+
+  for (const env of filteredEnvironments) {
     const isSelected = state.selectedEnvironmentId === env.id;
     const isUnlocked = state.unlockedEnvironmentId === env.id;
 
@@ -227,7 +364,9 @@ function renderMap() {
         <button class="lock-btn${isUnlocked ? ' unlocked' : ''}" type="button" aria-label="${lockLabel}" title="${lockLabel}">${isUnlocked ? '🔓' : '🔒'}</button>
       </div>
       <div class="meta">${escapeHtml(env.location)} | ${escapeHtml(env.platform)}</div>
-      <div class="meta">Tier: ${escapeHtml(env.accountTier)} | Team: ${escapeHtml(env.team)}</div>
+      <div class="meta">Hosting: ${escapeHtml(env.hosting || 'cloud')} | Tier: ${escapeHtml(env.accountTier)}</div>
+      <div class="meta">Team: ${escapeHtml(env.team)} | Apps: ${escapeHtml((env.applicationNames || []).join(', ') || 'None')}</div>
+      <div class="meta">Test Types: ${escapeHtml((env.testActivityNames || []).join(', ') || 'None')}</div>
       <div class="badges">
         <span class="badge ${badgeClass(env.status)}">Status: ${escapeHtml(env.status)}</span>
         <span class="badge">Usage: ${env.usage}%</span>
@@ -257,10 +396,11 @@ function renderMap() {
     els.mapArea.appendChild(card);
   }
 
-  drawLinks();
+  drawLinks(visibleIds);
+  renderLinkManager();
 }
 
-function drawLinks() {
+function drawLinks(visibleIds = null) {
   els.linkLayer.innerHTML = '';
 
   const defs = document.createElementNS('http://www.w3.org/2000/svg', 'defs');
@@ -281,6 +421,9 @@ function drawLinks() {
   els.linkLayer.appendChild(defs);
 
   for (const link of state.links) {
+    if (visibleIds && (!visibleIds.has(link.fromEnvironmentId) || !visibleIds.has(link.toEnvironmentId))) {
+      continue;
+    }
     const fromEl = els.mapArea.querySelector(`.env-card[data-id="${link.fromEnvironmentId}"]`);
     const toEl = els.mapArea.querySelector(`.env-card[data-id="${link.toEnvironmentId}"]`);
     if (!fromEl || !toEl) {
@@ -369,6 +512,17 @@ function wireDrag(card, env) {
   });
 }
 
+function setSelectedOptions(selectEl, values) {
+  const selected = new Set(values || []);
+  for (const option of selectEl.options) {
+    option.selected = selected.has(option.value);
+  }
+}
+
+function getSelectedValues(selectEl) {
+  return Array.from(selectEl.selectedOptions).map((option) => option.value);
+}
+
 function renderDetailPanel() {
   const selected = state.environments.find((env) => env.id === state.selectedEnvironmentId);
   const unlocked = selected && state.unlockedEnvironmentId === selected.id;
@@ -378,7 +532,10 @@ function renderDetailPanel() {
     els.detailName.value = '';
     els.detailLocation.value = '';
     els.detailPlatform.value = '';
+    els.detailHosting.value = 'cloud';
     els.detailTier.value = '';
+    setSelectedOptions(els.detailApplicationSelect, []);
+    setSelectedOptions(els.detailTestActivitySelect, []);
     setDetailDisabled(true);
     return;
   }
@@ -386,8 +543,11 @@ function renderDetailPanel() {
   els.detailName.value = selected.name;
   els.detailLocation.value = selected.location;
   els.detailPlatform.value = selected.platform;
+  els.detailHosting.value = selected.hosting || 'cloud';
   els.detailTier.value = selected.accountTier;
   els.detailTeamSelect.value = selected.teamId;
+  setSelectedOptions(els.detailApplicationSelect, selected.applicationIds || []);
+  setSelectedOptions(els.detailTestActivitySelect, selected.testActivityIds || []);
 
   if (unlocked) {
     els.envDetailHint.textContent = `${selected.name} is unlocked. Update values and save to auto-lock.`;
@@ -402,8 +562,11 @@ function setDetailDisabled(disabled) {
   els.detailName.disabled = disabled;
   els.detailLocation.disabled = disabled;
   els.detailPlatform.disabled = disabled;
+  els.detailHosting.disabled = disabled;
   els.detailTier.disabled = disabled;
   els.detailTeamSelect.disabled = disabled;
+  els.detailApplicationSelect.disabled = disabled;
+  els.detailTestActivitySelect.disabled = disabled;
   els.updateEnvBtn.disabled = disabled;
 }
 
@@ -421,8 +584,11 @@ async function onUpdateEnvironmentDetails(event) {
     name: els.detailName.value.trim(),
     location: els.detailLocation.value.trim(),
     platform: els.detailPlatform.value.trim(),
+    hosting: els.detailHosting.value,
     accountTier: els.detailTier.value.trim(),
-    teamId: els.detailTeamSelect.value
+    teamId: els.detailTeamSelect.value,
+    applicationIds: getSelectedValues(els.detailApplicationSelect),
+    testActivityIds: getSelectedValues(els.detailTestActivitySelect)
   };
 
   try {
@@ -441,7 +607,17 @@ async function onUpdateEnvironmentDetails(event) {
 
 async function onCreateEnvironment(event) {
   event.preventDefault();
-  const payload = Object.fromEntries(new FormData(event.target).entries());
+  const formData = new FormData(event.target);
+  const payload = {
+    name: String(formData.get('name') || '').trim(),
+    location: String(formData.get('location') || '').trim(),
+    platform: String(formData.get('platform') || '').trim(),
+    hosting: String(formData.get('hosting') || 'cloud'),
+    accountTier: String(formData.get('accountTier') || '').trim(),
+    teamId: String(formData.get('teamId') || ''),
+    applicationIds: getSelectedValues(els.envApplicationSelect),
+    testActivityIds: getSelectedValues(els.envTestActivitySelect)
+  };
 
   try {
     await fetchJson('/api/envmesh/environments', {
@@ -470,6 +646,85 @@ async function onCreateLink(event) {
     showToast('Link created');
   } catch (error) {
     showToast(error.message, true);
+  }
+}
+
+function renderLinkManager() {
+  els.linkList.innerHTML = '';
+
+  for (const link of state.links) {
+    const li = document.createElement('li');
+    li.className = 'entity-item';
+
+    const form = document.createElement('form');
+    form.className = 'inline-form';
+
+    const fromSelect = document.createElement('select');
+    const toSelect = document.createElement('select');
+    hydrateSelect(fromSelect, state.environments, 'id', (env) => env.name);
+    hydrateSelect(toSelect, state.environments, 'id', (env) => env.name);
+    fromSelect.value = link.fromEnvironmentId;
+    toSelect.value = link.toEnvironmentId;
+
+    const labelInput = document.createElement('input');
+    labelInput.value = link.label;
+    labelInput.required = true;
+
+    const spacer = document.createElement('div');
+    spacer.textContent = '';
+
+    const saveBtn = document.createElement('button');
+    saveBtn.type = 'submit';
+    saveBtn.textContent = 'Save';
+    saveBtn.title = 'Save link direction or label changes.';
+
+    const deleteBtn = document.createElement('button');
+    deleteBtn.type = 'button';
+    deleteBtn.className = 'btn-danger';
+    deleteBtn.textContent = 'Delete';
+    deleteBtn.title = 'Remove this link between environments.';
+
+    form.appendChild(fromSelect);
+    form.appendChild(toSelect);
+    form.appendChild(labelInput);
+    form.appendChild(spacer);
+    form.appendChild(saveBtn);
+    form.appendChild(deleteBtn);
+    li.appendChild(form);
+    els.linkList.appendChild(li);
+
+    form.addEventListener('submit', async (submitEvent) => {
+      submitEvent.preventDefault();
+      try {
+        await fetchJson(`/api/envmesh/links/${encodeURIComponent(link.id)}`, {
+          method: 'PATCH',
+          body: JSON.stringify({
+            fromEnvironmentId: fromSelect.value,
+            toEnvironmentId: toSelect.value,
+            label: labelInput.value.trim()
+          })
+        });
+        await loadSnapshot();
+        showToast('Link updated');
+      } catch (error) {
+        showToast(error.message, true);
+      }
+    });
+
+    deleteBtn.addEventListener('click', async () => {
+      if (!window.confirm(`Delete link "${link.label}"?`)) {
+        return;
+      }
+      try {
+        await fetchJson(`/api/envmesh/links/${encodeURIComponent(link.id)}`, {
+          method: 'DELETE'
+        });
+        await loadSnapshot();
+        showToast('Link deleted');
+      } catch (error) {
+        showToast(error.message, true);
+      }
+    });
   }
 }
 
@@ -586,10 +841,13 @@ function renderTeams() {
     const button = document.createElement('button');
     button.type = 'submit';
     button.textContent = 'Save';
+    // Keep action hints discoverable with native hover tips on generated controls.
+    button.title = 'Save updated team name.';
     const deleteButton = document.createElement('button');
     deleteButton.type = 'button';
     deleteButton.className = 'btn-danger';
     deleteButton.textContent = 'Delete';
+    deleteButton.title = 'Delete this team if it is not referenced by environments, bookings, or members.';
 
     form.appendChild(input);
     form.appendChild(button);
@@ -685,10 +943,12 @@ function renderTeamMembers() {
     const button = document.createElement('button');
     button.type = 'submit';
     button.textContent = 'Save';
+    button.title = 'Save updates to this team member.';
     const deleteButton = document.createElement('button');
     deleteButton.type = 'button';
     deleteButton.className = 'btn-danger';
     deleteButton.textContent = 'Delete';
+    deleteButton.title = 'Delete this team member.';
 
     form.appendChild(nameInput);
     form.appendChild(emailInput);
@@ -778,10 +1038,12 @@ function renderTestActivities() {
     const button = document.createElement('button');
     button.type = 'submit';
     button.textContent = 'Save';
+    button.title = 'Save updates to this test activity.';
     const deleteButton = document.createElement('button');
     deleteButton.type = 'button';
     deleteButton.className = 'btn-danger';
     deleteButton.textContent = 'Delete';
+    deleteButton.title = 'Delete this test activity if no bookings reference it.';
 
     form.appendChild(nameInput);
     form.appendChild(descInput);
@@ -819,6 +1081,87 @@ function renderTestActivities() {
         });
         await loadSnapshot();
         showToast('Test activity deleted');
+      } catch (error) {
+        showToast(error.message, true);
+      }
+    });
+  }
+}
+
+async function onCreateApplication(event) {
+  event.preventDefault();
+  const payload = {
+    name: els.applicationNameInput.value.trim()
+  };
+
+  try {
+    await fetchJson('/api/envmesh/applications', {
+      method: 'POST',
+      body: JSON.stringify(payload)
+    });
+    event.target.reset();
+    await loadSnapshot();
+    showToast('Application added');
+  } catch (error) {
+    showToast(error.message, true);
+  }
+}
+
+function renderApplications() {
+  els.applicationList.innerHTML = '';
+
+  for (const app of state.applications) {
+    const li = document.createElement('li');
+    li.className = 'entity-item';
+
+    const form = document.createElement('form');
+    form.className = 'team-inline-form';
+
+    const input = document.createElement('input');
+    input.value = app.name;
+    input.required = true;
+
+    const saveBtn = document.createElement('button');
+    saveBtn.type = 'submit';
+    saveBtn.textContent = 'Save';
+    saveBtn.title = 'Save updated application name.';
+
+    const deleteBtn = document.createElement('button');
+    deleteBtn.type = 'button';
+    deleteBtn.className = 'btn-danger';
+    deleteBtn.textContent = 'Delete';
+    deleteBtn.title = 'Delete this application if no environment references it.';
+
+    form.appendChild(input);
+    form.appendChild(saveBtn);
+    form.appendChild(deleteBtn);
+    li.appendChild(form);
+    els.applicationList.appendChild(li);
+
+    form.addEventListener('submit', async (submitEvent) => {
+      submitEvent.preventDefault();
+      try {
+        await fetchJson(`/api/envmesh/applications/${encodeURIComponent(app.id)}`, {
+          method: 'PATCH',
+          body: JSON.stringify({ name: input.value.trim() })
+        });
+        await loadSnapshot();
+        showToast('Application updated');
+      } catch (error) {
+        showToast(error.message, true);
+      }
+    });
+
+    deleteBtn.addEventListener('click', async () => {
+      if (!window.confirm(`Delete application "${app.name}"?`)) {
+        return;
+      }
+      try {
+        await fetchJson(`/api/envmesh/applications/${encodeURIComponent(app.id)}`, {
+          method: 'DELETE'
+        });
+        await loadSnapshot();
+        showToast('Application deleted');
       } catch (error) {
         showToast(error.message, true);
       }
@@ -871,10 +1214,12 @@ function renderPiCalendars() {
     const regenBtn = document.createElement('button');
     regenBtn.type = 'submit';
     regenBtn.textContent = 'Save / Rebuild';
+    regenBtn.title = 'Save PI header changes and rebuild sprint plan when start date changes.';
     const deletePiBtn = document.createElement('button');
     deletePiBtn.type = 'button';
     deletePiBtn.className = 'btn-danger';
     deletePiBtn.textContent = 'Delete PI';
+    deletePiBtn.title = 'Delete this PI and all of its sprint phases.';
 
     headForm.appendChild(nameInput);
     headForm.appendChild(startInput);
@@ -902,10 +1247,12 @@ function renderPiCalendars() {
       saveBtn.type = 'button';
       saveBtn.className = 'row-save';
       saveBtn.textContent = 'Save Phase';
+      saveBtn.title = 'Save edits for this specific sprint phase.';
       const deletePhaseBtn = document.createElement('button');
       deletePhaseBtn.type = 'button';
       deletePhaseBtn.className = 'row-save btn-danger';
       deletePhaseBtn.textContent = 'Delete Phase';
+      deletePhaseBtn.title = 'Delete this sprint phase from the PI.';
       // Save Phase patches only one row by rebuilding phase array with one updated item.
       saveBtn.addEventListener('click', async () => {
         const phases = (pi.phases || []).map((item, phaseIndex) => {
@@ -972,6 +1319,7 @@ function renderPiCalendars() {
     gapSave.type = 'button';
     gapSave.className = 'row-save';
     gapSave.textContent = 'Save Gap';
+    gapSave.title = 'Save PI planning gap date range.';
     // Gap dates are edited separately from phase rows for quick planning adjustments.
     gapSave.addEventListener('click', async () => {
       try {

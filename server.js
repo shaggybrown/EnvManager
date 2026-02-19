@@ -2,10 +2,13 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const { URL } = require('url');
+const { buildPiPlan, validatePiPhases, isDateOnly } = require('./lib/piCalendar');
 
-const PORT = 8787;
+const PORT = Number(process.env.PORT || 8787);
 const PROJECT_NAME = 'EnvManager';
-const DATA_FILE = path.join(__dirname, 'data', 'store.json');
+const DATA_FILE = process.env.DATA_FILE
+  ? path.resolve(process.env.DATA_FILE)
+  : path.join(__dirname, 'data', 'store.json');
 const PUBLIC_DIR = path.join(__dirname, 'public');
 
 const rawBasePath = (process.env.BASE_PATH || '').trim();
@@ -72,13 +75,42 @@ function stripBasePath(pathname) {
 function normalizeStore(data) {
   // Defensive normalization keeps older seed files compatible as new entities are added.
   const normalized = { ...data };
-  const expected = ['teams', 'teamMembers', 'testActivities', 'piCalendars', 'environments', 'links', 'bookings', 'statusEvents', 'usageEvents'];
+  const expected = [
+    'teams',
+    'teamMembers',
+    'testActivities',
+    'applications',
+    'piCalendars',
+    'environments',
+    'links',
+    'bookings',
+    'statusEvents',
+    'usageEvents'
+  ];
   for (const key of expected) {
     if (!Array.isArray(normalized[key])) {
       normalized[key] = [];
     }
   }
+  normalized.environments = normalized.environments.map((env) => normalizeEnvironmentRecord(env));
   return normalized;
+}
+
+function inferHosting(platform, location) {
+  const joined = `${String(platform || '')} ${String(location || '')}`.toLowerCase();
+  if (joined.includes('on-prem') || joined.includes('dc') || joined.includes('vmware')) {
+    return 'on-prem';
+  }
+  return 'cloud';
+}
+
+function normalizeEnvironmentRecord(env) {
+  return {
+    ...env,
+    hosting: env.hosting === 'on-prem' || env.hosting === 'cloud' ? env.hosting : inferHosting(env.platform, env.location),
+    applicationIds: Array.isArray(env.applicationIds) ? env.applicationIds.map((id) => String(id)) : [],
+    testActivityIds: Array.isArray(env.testActivityIds) ? env.testActivityIds.map((id) => String(id)) : []
+  };
 }
 
 function loadStore() {
@@ -140,6 +172,14 @@ function getEnvironmentMap() {
   return new Map(store.environments.map((env) => [env.id, env]));
 }
 
+function getApplicationMap() {
+  return new Map(store.applications.map((application) => [application.id, application]));
+}
+
+function getTestActivityMap() {
+  return new Map(store.testActivities.map((activity) => [activity.id, activity]));
+}
+
 function isBookingActiveAt(booking, atDate) {
   if (booking.status === 'canceled' || booking.status === 'done') {
     return false;
@@ -162,6 +202,8 @@ function findLatestByTime(records, atDate) {
 
 function computeEnvironmentSnapshot(atDate) {
   const teamMap = getTeamMap();
+  const applicationMap = getApplicationMap();
+  const activityMap = getTestActivityMap();
 
   return store.environments.map((env) => {
     const activeBookings = store.bookings.filter(
@@ -192,6 +234,12 @@ function computeEnvironmentSnapshot(atDate) {
     return {
       ...env,
       team: teamMap.get(env.teamId)?.name || 'Unknown team',
+      applicationNames: (env.applicationIds || [])
+        .map((appId) => applicationMap.get(appId)?.name)
+        .filter(Boolean),
+      testActivityNames: (env.testActivityIds || [])
+        .map((activityId) => activityMap.get(activityId)?.name)
+        .filter(Boolean),
       status: derivedStatus,
       usage: derivedUsage,
       activeBookingCount: activeBookings.length
@@ -227,90 +275,6 @@ function overlapsExistingBooking(newBooking) {
 
 function generateId(prefix) {
   return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
-}
-
-function isDateOnly(value) {
-  return /^\d{4}-\d{2}-\d{2}$/.test(String(value || ''));
-}
-
-function dateOnlyToUtcDate(value) {
-  if (!isDateOnly(value)) {
-    return null;
-  }
-  const date = new Date(`${value}T00:00:00.000Z`);
-  return Number.isNaN(date.getTime()) ? null : date;
-}
-
-function formatUtcDateOnly(date) {
-  return date.toISOString().slice(0, 10);
-}
-
-function addUtcDays(date, days) {
-  const next = new Date(date);
-  next.setUTCDate(next.getUTCDate() + days);
-  return next;
-}
-
-function buildPiPlan(startDate) {
-  const start = dateOnlyToUtcDate(startDate);
-  if (!start) {
-    return null;
-  }
-
-  // PI model:
-  // - Sprint 0..4 + Hardening Sprint
-  // - each phase spans 14 calendar days
-  // - followed by a 7-day planning gap between PIs
-  const phaseNames = ['Sprint 0', 'Sprint 1', 'Sprint 2', 'Sprint 3', 'Sprint 4', 'Hardening Sprint'];
-  const phases = [];
-  let cursor = start;
-
-  for (const name of phaseNames) {
-    const phaseStart = cursor;
-    const phaseEnd = addUtcDays(phaseStart, 13);
-
-    phases.push({
-      id: generateId('phase'),
-      name,
-      startDate: formatUtcDateOnly(phaseStart),
-      endDate: formatUtcDateOnly(phaseEnd)
-    });
-
-    cursor = addUtcDays(phaseEnd, 1);
-  }
-
-  const gapStart = cursor;
-  const gapEnd = addUtcDays(gapStart, 6);
-
-  return {
-    startDate,
-    phases,
-    gapStartDate: formatUtcDateOnly(gapStart),
-    gapEndDate: formatUtcDateOnly(gapEnd)
-  };
-}
-
-function validatePiPhases(phases) {
-  if (!Array.isArray(phases) || phases.length === 0) {
-    return 'phases must be a non-empty array';
-  }
-
-  for (const phase of phases) {
-    const name = String(phase.name || '').trim();
-    if (!name) {
-      return 'Each phase must have a name';
-    }
-    if (!isDateOnly(phase.startDate) || !isDateOnly(phase.endDate)) {
-      return 'Each phase must have valid startDate and endDate (YYYY-MM-DD)';
-    }
-    const start = dateOnlyToUtcDate(phase.startDate);
-    const end = dateOnlyToUtcDate(phase.endDate);
-    if (!start || !end || start > end) {
-      return 'Each phase startDate must be on or before endDate';
-    }
-  }
-
-  return null;
 }
 
 function serveIndex(res) {
@@ -372,6 +336,7 @@ async function handleApi(req, res, appPath, reqUrl) {
       teams: store.teams,
       teamMembers: store.teamMembers,
       testActivities: store.testActivities,
+      applications: store.applications,
       piCalendars: store.piCalendars,
       environments: computeEnvironmentSnapshot(atDate),
       links: store.links,
@@ -624,9 +589,87 @@ async function handleApi(req, res, appPath, reqUrl) {
       return conflict(res, 'Cannot delete test activity: referenced by bookings');
     }
 
+    const envRef = store.environments.some(
+      (env) => Array.isArray(env.testActivityIds) && env.testActivityIds.includes(activityId)
+    );
+    if (envRef) {
+      return conflict(res, 'Cannot delete test activity: referenced by environments');
+    }
+
     store.testActivities = store.testActivities.filter((item) => item.id !== activityId);
     persistStore();
     return sendJson(res, 200, { id: activityId, deleted: true });
+  }
+
+  if (req.method === 'POST' && appPath === '/api/envmesh/applications') {
+    const body = await parseBody(req).catch((error) => ({ __error: error.message }));
+    if (body.__error) {
+      return badRequest(res, body.__error);
+    }
+
+    const name = String(body.name || '').trim();
+    if (!name) {
+      return badRequest(res, 'Missing field: name');
+    }
+
+    const duplicate = store.applications.some(
+      (item) => String(item.name || '').trim().toLowerCase() === name.toLowerCase()
+    );
+    if (duplicate) {
+      return badRequest(res, 'Application name already exists');
+    }
+
+    const application = { id: generateId('app'), name };
+    store.applications.push(application);
+    persistStore();
+    return sendJson(res, 201, application);
+  }
+
+  if (req.method === 'PATCH' && /^\/api\/envmesh\/applications\/[^/]+$/.test(appPath)) {
+    const appId = appPath.split('/').pop();
+    const application = store.applications.find((item) => item.id === appId);
+    if (!application) {
+      return notFound(res);
+    }
+
+    const body = await parseBody(req).catch((error) => ({ __error: error.message }));
+    if (body.__error) {
+      return badRequest(res, body.__error);
+    }
+
+    if (body.name !== undefined) {
+      const nextName = String(body.name).trim();
+      if (!nextName) {
+        return badRequest(res, 'name cannot be empty');
+      }
+      const duplicate = store.applications.some(
+        (item) => item.id !== appId && String(item.name || '').trim().toLowerCase() === nextName.toLowerCase()
+      );
+      if (duplicate) {
+        return badRequest(res, 'Application name already exists');
+      }
+      application.name = nextName;
+    }
+
+    persistStore();
+    return sendJson(res, 200, application);
+  }
+
+  if (req.method === 'DELETE' && /^\/api\/envmesh\/applications\/[^/]+$/.test(appPath)) {
+    const appId = appPath.split('/').pop();
+    const application = store.applications.find((item) => item.id === appId);
+    if (!application) {
+      return notFound(res);
+    }
+
+    const envRef = store.environments.some((env) => Array.isArray(env.applicationIds) && env.applicationIds.includes(appId));
+    if (envRef) {
+      return conflict(res, 'Cannot delete application: referenced by environments');
+    }
+
+    store.applications = store.applications.filter((item) => item.id !== appId);
+    persistStore();
+    return sendJson(res, 200, { id: appId, deleted: true });
   }
 
   if (req.method === 'POST' && appPath === '/api/envmesh/pi-calendars') {
@@ -640,7 +683,7 @@ async function handleApi(req, res, appPath, reqUrl) {
       return badRequest(res, 'Missing field: startDate');
     }
 
-    const plan = buildPiPlan(startDate);
+    const plan = buildPiPlan(startDate, generateId);
     if (!plan) {
       return badRequest(res, 'startDate must be YYYY-MM-DD');
     }
@@ -678,7 +721,7 @@ async function handleApi(req, res, appPath, reqUrl) {
 
     if (body.startDate !== undefined) {
       const startDate = String(body.startDate).trim();
-      const plan = buildPiPlan(startDate);
+      const plan = buildPiPlan(startDate, generateId);
       if (!plan) {
         return badRequest(res, 'startDate must be YYYY-MM-DD');
       }
@@ -771,6 +814,18 @@ async function handleApi(req, res, appPath, reqUrl) {
       return badRequest(res, 'Invalid teamId');
     }
 
+    const applicationIds = Array.isArray(body.applicationIds) ? body.applicationIds.map((id) => String(id)) : [];
+    const invalidApplication = applicationIds.find((appId) => !store.applications.some((app) => app.id === appId));
+    if (invalidApplication) {
+      return badRequest(res, `Invalid applicationId: ${invalidApplication}`);
+    }
+
+    const testActivityIds = Array.isArray(body.testActivityIds) ? body.testActivityIds.map((id) => String(id)) : [];
+    const invalidActivity = testActivityIds.find((activityId) => !store.testActivities.some((activity) => activity.id === activityId));
+    if (invalidActivity) {
+      return badRequest(res, `Invalid testActivityId: ${invalidActivity}`);
+    }
+
     const env = {
       id: generateId('env'),
       name: String(body.name),
@@ -778,11 +833,14 @@ async function handleApi(req, res, appPath, reqUrl) {
       platform: String(body.platform),
       accountTier: String(body.accountTier),
       teamId: String(body.teamId),
+      hosting: body.hosting === 'on-prem' || body.hosting === 'cloud' ? body.hosting : inferHosting(body.platform, body.location),
+      applicationIds,
+      testActivityIds,
       x: Number.isFinite(body.x) ? body.x : 120,
       y: Number.isFinite(body.y) ? body.y : 120
     };
 
-    store.environments.push(env);
+    store.environments.push(normalizeEnvironmentRecord(env));
     persistStore();
     return sendJson(res, 201, env);
   }
@@ -853,6 +911,39 @@ async function handleApi(req, res, appPath, reqUrl) {
       env.teamId = next;
     }
 
+    if (body.hosting !== undefined) {
+      const next = String(body.hosting).trim().toLowerCase();
+      if (next !== 'cloud' && next !== 'on-prem') {
+        return badRequest(res, 'hosting must be "cloud" or "on-prem"');
+      }
+      env.hosting = next;
+    }
+
+    if (body.applicationIds !== undefined) {
+      if (!Array.isArray(body.applicationIds)) {
+        return badRequest(res, 'applicationIds must be an array');
+      }
+      const nextIds = body.applicationIds.map((id) => String(id));
+      const invalid = nextIds.find((appId) => !store.applications.some((app) => app.id === appId));
+      if (invalid) {
+        return badRequest(res, `Invalid applicationId: ${invalid}`);
+      }
+      env.applicationIds = Array.from(new Set(nextIds));
+    }
+
+    if (body.testActivityIds !== undefined) {
+      if (!Array.isArray(body.testActivityIds)) {
+        return badRequest(res, 'testActivityIds must be an array');
+      }
+      const nextIds = body.testActivityIds.map((id) => String(id));
+      const invalid = nextIds.find((activityId) => !store.testActivities.some((activity) => activity.id === activityId));
+      if (invalid) {
+        return badRequest(res, `Invalid testActivityId: ${invalid}`);
+      }
+      env.testActivityIds = Array.from(new Set(nextIds));
+    }
+
+    Object.assign(env, normalizeEnvironmentRecord(env));
     persistStore();
     return sendJson(res, 200, env);
   }
@@ -892,6 +983,51 @@ async function handleApi(req, res, appPath, reqUrl) {
     store.links.push(link);
     persistStore();
     return sendJson(res, 201, link);
+  }
+
+  if (req.method === 'PATCH' && /^\/api\/envmesh\/links\/[^/]+$/.test(appPath)) {
+    const linkId = appPath.split('/').pop();
+    const link = store.links.find((item) => item.id === linkId);
+    if (!link) {
+      return notFound(res);
+    }
+
+    const body = await parseBody(req).catch((error) => ({ __error: error.message }));
+    if (body.__error) {
+      return badRequest(res, body.__error);
+    }
+
+    const nextFrom = body.fromEnvironmentId !== undefined ? String(body.fromEnvironmentId) : link.fromEnvironmentId;
+    const nextTo = body.toEnvironmentId !== undefined ? String(body.toEnvironmentId) : link.toEnvironmentId;
+    const nextLabel = body.label !== undefined ? String(body.label).trim() : link.label;
+
+    if (!nextFrom || !nextTo || !nextLabel) {
+      return badRequest(res, 'fromEnvironmentId, toEnvironmentId and label are required');
+    }
+    if (nextFrom === nextTo) {
+      return badRequest(res, 'Self-link is not allowed');
+    }
+    const envMap = getEnvironmentMap();
+    if (!envMap.has(nextFrom) || !envMap.has(nextTo)) {
+      return badRequest(res, 'Both environments must exist');
+    }
+
+    const duplicate = store.links.some(
+      (item) =>
+        item.id !== linkId &&
+        item.fromEnvironmentId === nextFrom &&
+        item.toEnvironmentId === nextTo &&
+        item.label === nextLabel
+    );
+    if (duplicate) {
+      return badRequest(res, 'Duplicate link is not allowed');
+    }
+
+    link.fromEnvironmentId = nextFrom;
+    link.toEnvironmentId = nextTo;
+    link.label = nextLabel;
+    persistStore();
+    return sendJson(res, 200, link);
   }
 
   if (req.method === 'DELETE' && /^\/api\/envmesh\/links\/[^/]+$/.test(appPath)) {

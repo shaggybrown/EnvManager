@@ -238,6 +238,10 @@ button {
   border: 1px solid #c8d0da;
 }
 
+select[multiple] {
+  min-height: 92px;
+}
+
 button {
   background: #20415d;
   color: #fff;
@@ -268,6 +272,26 @@ select:disabled {
   border-radius: 8px;
   padding: 8px;
   background: #fff;
+}
+
+.help-card {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: #fff;
+  padding: 12px;
+  margin-bottom: 10px;
+}
+
+.help-card p {
+  margin: 0;
+  color: var(--muted);
+  line-height: 1.45;
+}
+
+.help-list {
+  margin: 0;
+  padding-left: 18px;
+  color: var(--muted);
 }
 
 .inline-form {

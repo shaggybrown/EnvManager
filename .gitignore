@@ -2,3 +2,8 @@
 # local backup
 .git_broken_*/
 .DS_Store
+node_modules/
+playwright-report/
+test-results/
+allure-results/
+allure-report/

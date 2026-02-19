@@ -198,3 +198,199 @@ Purpose: capture architectural and design decisions over time so project intent 
   - /Users/david/Library/CloudStorage/OneDrive-Personal/Coding/EnvManager/public/app.js
 - Follow-ups:
   - Continue this comment standard for all new complex features.
+
+## [2026-02-18] Test-first completion policy
+- Type: Design Change
+- Scope: delivery standards for all future feature and refactor work
+- Rationale: ensure maintainability and regression safety across future sessions and agents.
+- Decision:
+  - Treat automated testing as a default completion requirement.
+  - Require three layers where applicable:
+    - unit tests for core logic
+    - API/integration tests for endpoint behavior
+    - UI end-to-end coverage using Playwright
+  - If tests are temporarily deferred, document the exception and follow-up explicitly.
+- Impact:
+  - Changes are more reliable and easier to validate during handoffs.
+  - Future work has a clear quality bar beyond syntax checks/manual smoke tests.
+- Files:
+  - /Users/david/Library/CloudStorage/OneDrive-Personal/Coding/EnvManager/README.md
+  - /Users/david/Library/CloudStorage/OneDrive-Personal/Coding/EnvManager/DesignLog.md
+  - /Users/david/Library/CloudStorage/OneDrive-Personal/Coding/EnvManager/FeatureLog.md
+- Follow-ups:
+  - Add baseline unit/API/Playwright test scaffolding in the next implementation pass.
+
+## [2026-02-18] Acceptance-criteria requirement for features
+- Type: Design Change
+- Scope: feature definition and completion process
+- Rationale: features need objectively testable completion conditions that map to the right test layer.
+- Decision:
+  - Require acceptance criteria for each newly added feature entry.
+  - Criteria must specify validation layer where applicable: `unit`, `api`, and/or `ui (playwright)`.
+  - Feature status should only advance to `implemented` once criteria pass or an explicit temporary exception is documented.
+- Impact:
+  - Feature scope and definition of done are clearer.
+  - Testing strategy is aligned to behavior type by default.
+- Files:
+  - /Users/david/Library/CloudStorage/OneDrive-Personal/Coding/EnvManager/README.md
+  - /Users/david/Library/CloudStorage/OneDrive-Personal/Coding/EnvManager/FeatureLog.md
+  - /Users/david/Library/CloudStorage/OneDrive-Personal/Coding/EnvManager/DesignLog.md
+- Follow-ups:
+  - Backfill acceptance criteria for prior feature IDs where useful.
+
+## [2026-02-19] Automated test architecture and reporting outputs
+- Type: Design Change
+- Scope: project-wide test execution, coverage layers, and result reporting
+- Rationale: enforce the new quality bar with runnable automated coverage and auditable outputs.
+- Decision:
+  - Add three automated layers:
+    - unit tests (`tests/unit`) for pure scheduling logic
+    - API/integration tests (`tests/api`) using isolated temp data files and ephemeral server ports
+    - Playwright UI tests (`tests/ui`) for critical user workflows
+  - Add a Playwright config with:
+    - built-in HTML report output (`playwright-report`)
+    - Allure adapter output (`allure-results`)
+  - Make server testable with env-overridable `PORT` and `DATA_FILE`.
+  - Extract PI scheduling logic to `lib/piCalendar.js` for focused unit testing.
+- Impact:
+  - `npm test` now executes full unit + API + UI validation.
+  - Test results are viewable directly via Playwright HTML report.
+  - Allure raw results are generated; HTML generation requires local Java runtime.
+- Files:
+  - /Users/david/Library/CloudStorage/OneDrive-Personal/Coding/EnvManager/package.json
+  - /Users/david/Library/CloudStorage/OneDrive-Personal/Coding/EnvManager/server.js
+  - /Users/david/Library/CloudStorage/OneDrive-Personal/Coding/EnvManager/lib/piCalendar.js
+  - /Users/david/Library/CloudStorage/OneDrive-Personal/Coding/EnvManager/playwright.config.js
+  - /Users/david/Library/CloudStorage/OneDrive-Personal/Coding/EnvManager/tests/unit/piCalendar.test.js
+  - /Users/david/Library/CloudStorage/OneDrive-Personal/Coding/EnvManager/tests/api/envmesh.api.test.js
+  - /Users/david/Library/CloudStorage/OneDrive-Personal/Coding/EnvManager/tests/ui/envmanager.ui.spec.js
+  - /Users/david/Library/CloudStorage/OneDrive-Personal/Coding/EnvManager/README.md
+- Follow-ups:
+  - Install Java locally when full Allure HTML generation is needed.
+  - Expand UI test coverage to additional CRUD and delete/RI flows.
+
+## [2026-02-19] Expanded Playwright acceptance coverage
+- Type: Design Change
+- Scope: UI test depth across Operations and Settings
+- Rationale: increase direct UI validation against feature acceptance criteria and reduce regression risk in user workflows.
+- Decision:
+  - Extend Playwright suite beyond smoke checks to include:
+    - topology and link rendering checks
+    - snapshot control checks
+    - lock/unlock environment edit flow
+    - bookings create/status update flow
+    - teams, team members, and test activities add/edit/delete flows
+    - PI create/edit/delete and collapse behavior checks
+- Impact:
+  - More acceptance criteria are validated through real browser interactions.
+  - UI regressions are more likely to be caught before merge/deploy.
+- Files:
+  - /Users/david/Library/CloudStorage/OneDrive-Personal/Coding/EnvManager/tests/ui/envmanager.ui.spec.js
+  - /Users/david/Library/CloudStorage/OneDrive-Personal/Coding/EnvManager/playwright.config.js
+- Follow-ups:
+  - Add visual-state assertions for drag interactions (currently covered mainly by API/persistence tests).
+
+## [2026-02-19] PI sprint cadence correction (requirement clarification)
+- Type: Design Change
+- Scope: PI generation logic, acceptance criteria, test coverage, seed calendar data
+- Rationale: prior implementation interpreted a sprint as 14 calendar days, but clarified requirement defines a sprint as 10 business days (Mon-Fri, holidays ignored) ending on second Friday when starting Monday.
+- Decision:
+  - Update PI generator to:
+    - compute each sprint as 10 business days
+    - start next sprint on the following Monday
+    - keep hardening sprint on the same business-day cadence
+    - model PI gap as one work week
+  - Update acceptance criteria and tests to explicitly validate the clarified example:
+    - `2026-02-02` start -> `2026-02-13` end, next sprint starts `2026-02-16`
+  - Add persistent convention for requirement-clarification fixes:
+    - update feature definitions/ACs
+    - update tests
+    - apply fix
+    - rerun tests
+- Impact:
+  - PI schedules now align with expected sprint boundaries.
+  - Clarification-driven fixes now have a defined execution workflow.
+- Files:
+  - /Users/david/Library/CloudStorage/OneDrive-Personal/Coding/EnvManager/lib/piCalendar.js
+  - /Users/david/Library/CloudStorage/OneDrive-Personal/Coding/EnvManager/tests/unit/piCalendar.test.js
+  - /Users/david/Library/CloudStorage/OneDrive-Personal/Coding/EnvManager/data/store.json
+  - /Users/david/Library/CloudStorage/OneDrive-Personal/Coding/EnvManager/FeatureLog.md
+  - /Users/david/Library/CloudStorage/OneDrive-Personal/Coding/EnvManager/README.md
+- Follow-ups:
+  - Consider optional validation warning when PI start date is not a Monday.
+
+## [2026-02-19] In-app help surface and hover-tip guidance
+- Type: UX Change
+- Scope: side-menu navigation, contextual guidance content, control-level usability hints
+- Rationale: users requested clearer discoverability for snapshot behavior and control intent without requiring separate docs.
+- Decision:
+  - Add a dedicated `Help` screen in side menu navigation.
+  - Document snapshot intent directly in-app: the selected datetime/sprint/offset drives computed state (status, usage, bookings-near) at a point in time.
+  - Standardize "environment cards" terminology in help content for map objects.
+  - Add native hover tips (`title`) to key snapshot controls and generated settings actions (save/delete/rebuild/phase actions).
+- Impact:
+  - New users can understand snapshot behavior and terminology without leaving the app.
+  - Core controls now self-describe through lightweight, always-available hints.
+  - Guidance is preserved in code and testable via Playwright assertions.
+- Files:
+  - /Users/david/Library/CloudStorage/OneDrive-Personal/Coding/EnvManager/public/index.html
+  - /Users/david/Library/CloudStorage/OneDrive-Personal/Coding/EnvManager/public/app.js
+  - /Users/david/Library/CloudStorage/OneDrive-Personal/Coding/EnvManager/public/styles.css
+  - /Users/david/Library/CloudStorage/OneDrive-Personal/Coding/EnvManager/tests/ui/envmanager.ui.spec.js
+  - /Users/david/Library/CloudStorage/OneDrive-Personal/Coding/EnvManager/FeatureLog.md
+- Follow-ups:
+  - Expand hover-tip coverage for any newly added settings controls by default.
+
+## [2026-02-19] Dependency management expansion: links, applications, and topology filters
+- Type: Design Change
+- Scope: environment dependency lifecycle, application domain model, operations filtering controls
+- Rationale: users need to maintain mostly standalone environments while still managing explicit dependencies and quickly scoping the map by application/test intent/hosting location.
+- Decision:
+  - Add link editing API and UI:
+    - `PATCH /api/envmesh/links/:id` with existing duplicate/self-link protections.
+    - Inline link manager in Operations panel for save/delete actions.
+  - Add `applications` entity with CRUD endpoints and referential-integrity delete checks.
+  - Extend environment model with assignment fields:
+    - `applicationIds[]`
+    - `testActivityIds[]`
+    - `hosting` (`cloud` | `on-prem`)
+  - Extend snapshot payload with `applications` and derived `applicationNames`/`testActivityNames`.
+  - Add top-bar map filters:
+    - application
+    - assigned test type
+    - hosting
+    - Filters apply conjunctively and redraw map + links.
+- Impact:
+  - Users can maintain dependency links over time instead of delete/recreate.
+  - Application-to-environment relationships become first-class and enforceable.
+  - Map can be narrowed to SIT/application/hosting slices for planning and analysis.
+- Files:
+  - /Users/david/Library/CloudStorage/OneDrive-Personal/Coding/EnvManager/server.js
+  - /Users/david/Library/CloudStorage/OneDrive-Personal/Coding/EnvManager/public/index.html
+  - /Users/david/Library/CloudStorage/OneDrive-Personal/Coding/EnvManager/public/app.js
+  - /Users/david/Library/CloudStorage/OneDrive-Personal/Coding/EnvManager/data/store.json
+  - /Users/david/Library/CloudStorage/OneDrive-Personal/Coding/EnvManager/lib/envFilters.js
+  - /Users/david/Library/CloudStorage/OneDrive-Personal/Coding/EnvManager/tests/api/envmesh.api.test.js
+  - /Users/david/Library/CloudStorage/OneDrive-Personal/Coding/EnvManager/tests/ui/envmanager.ui.spec.js
+  - /Users/david/Library/CloudStorage/OneDrive-Personal/Coding/EnvManager/tests/unit/envFilters.test.js
+- Follow-ups:
+  - Consider explicit relation table (`environmentApplications`) if assignments require metadata/history.
+
+## [2026-02-19] Snapshot sprint selector
+- Type: UX Change
+- Scope: snapshot controls in Operations header
+- Rationale: users need to move quickly to a sprint-specific snapshot without manually entering date/time.
+- Decision:
+  - Add sprint dropdown next to snapshot datetime controls.
+  - Populate options from PI calendar phases as `<PI Name> - <Sprint Name>`.
+  - Selecting a sprint sets snapshot datetime to the sprint start date and resets day offset to `0d`.
+  - Keep custom datetime path available via default `Custom Date/Time` option.
+- Impact:
+  - Faster sprint-based navigation for snapshot reviews.
+  - Keeps existing datetime and offset controls for ad-hoc timeline analysis.
+- Files:
+  - /Users/david/Library/CloudStorage/OneDrive-Personal/Coding/EnvManager/public/index.html
+  - /Users/david/Library/CloudStorage/OneDrive-Personal/Coding/EnvManager/public/app.js
+  - /Users/david/Library/CloudStorage/OneDrive-Personal/Coding/EnvManager/tests/ui/envmanager.ui.spec.js
+- Follow-ups:
+  - Optionally auto-select sprint based on manually chosen snapshot date.
